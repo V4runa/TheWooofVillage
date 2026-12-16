@@ -13,6 +13,7 @@ import type { Dog } from "@/types/dogs";
 import type { MerchantProfile } from "@/types/merchant";
 import { buildPaymentOptions, type PaymentKind } from "@/lib/payments";
 import { formatUsPhone } from "@/lib/format";
+import { VisitInvite } from "@/components/visits/VisitInvite";
 
 /* -----------------------------
    Helpers
@@ -850,6 +851,11 @@ export default function DogDetailClient() {
                                   Call
                                 </a>
                               </div>
+                              {dog.status === "available" ? (
+                                <div className="mt-3">
+                                  <VisitInvite dog={dog.slug || dog.id} fullWidth />
+                                </div>
+                              ) : null}
 
                               {/* Optional request */}
                               <div className="mt-5 border-t border-amber-950/10 pt-4">

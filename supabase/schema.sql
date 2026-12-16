@@ -422,3 +422,43 @@ grant execute on function public.waitlist_assign_puppy(uuid, uuid, text) to serv
 
 alter table public.waitlist_entries
   add column if not exists color_preference text;
+
+-- ============================================================================
+-- Visit requests. Same as supabase/migrations/20261216_visit_requests.sql.
+-- Does not change existing tables. Safe beside the color column above.
+-- Do not rerun the original waitlist migration from this file's middle section
+-- on a database that already has the waitlist.
+-- ============================================================================
+
+create table if not exists public.visit_requests (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+
+  dog_id uuid references public.dogs (id) on delete set null,
+  dog_name text not null,
+
+  buyer_name text not null,
+  buyer_phone text,
+  buyer_email text,
+  note text,
+
+  requested_at timestamptz not null,
+  confirmed_at timestamptz,
+
+  status text not null default 'new'
+    check (status in ('new', 'confirmed', 'completed', 'cancelled')),
+
+  constraint visit_requests_contact_check check (
+    coalesce(length(btrim(buyer_phone)), 0) > 0
+    or coalesce(length(btrim(buyer_email)), 0) > 0
+  )
+);
+
+create index if not exists visit_requests_requested_at_idx
+  on public.visit_requests (requested_at);
+
+create index if not exists visit_requests_status_idx
+  on public.visit_requests (status, requested_at);
+
+alter table public.visit_requests enable row level security;

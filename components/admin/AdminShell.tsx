@@ -7,6 +7,7 @@ import {
   LayoutDashboard,
   Dog,
   CalendarCheck,
+  CalendarClock,
   MessageSquare,
   ListOrdered,
   User,
@@ -31,6 +32,7 @@ const NAV: NavItem[] = [
   { label: "Dashboard", href: "/admin", icon: LayoutDashboard },
   { label: "Dogs", href: "/admin/dogs", icon: Dog },
   { label: "Reservations", href: "/admin/reservations", icon: CalendarCheck },
+  { label: "Visits", href: "/admin/visits", icon: CalendarClock },
   { label: "Waitlist", href: "/admin/waitlist", icon: ListOrdered },
   { label: "Testimonials", href: "/admin/testimonials", icon: MessageSquare },
   { label: "Profile", href: "/admin/profile", icon: User },
@@ -40,7 +42,7 @@ const PAGE_META: Record<string, { title: string; subtitle?: string }> = {
   "/admin": {
     title: "Dashboard",
     subtitle:
-      "Manage your listings, reservations, testimonials, and business profile.",
+      "Manage your listings, reservations, visits, and business profile.",
   },
   "/admin/login": {
     title: "Sign in",
@@ -50,6 +52,10 @@ const PAGE_META: Record<string, { title: string; subtitle?: string }> = {
   "/admin/reservations": {
     title: "Reservations",
     subtitle: "Review and update reservation requests.",
+  },
+  "/admin/visits": {
+    title: "Visits",
+    subtitle: "Visit requests, earliest first. Confirm the time or reschedule before anyone comes.",
   },
   "/admin/waitlist": {
     title: "Waitlist",

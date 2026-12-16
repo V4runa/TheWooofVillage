@@ -5,6 +5,7 @@ import Link from "next/link";
 import {
   Dog,
   CalendarCheck,
+  CalendarClock,
   MessageSquare,
   ListOrdered,
   User,
@@ -43,6 +44,14 @@ const CARDS: Card[] = [
     description: "Review deposit confirmations and manage requests.",
     bullets: ["Filter by new, contacted, or closed", "Update status quickly", "Open dog links in a new tab"],
     icon: CalendarCheck,
+    accent: "sky",
+  },
+  {
+    title: "Visits",
+    href: "/admin/visits",
+    description: "In-person visits. A request until you confirm.",
+    bullets: ["See who wants to come", "Confirm or reschedule the time", "Mark completed or declined"],
+    icon: CalendarClock,
     accent: "sky",
   },
   {
@@ -110,13 +119,14 @@ type Counts = {
   availableDogs: number;
 };
 
-type WaitlistCount = { status: "loading" } | { status: "ready"; count: number } | { status: "error" };
+type MetricCount = { status: "loading" } | { status: "ready"; count: number } | { status: "error" };
 
 export default function AdminPage() {
   const { showToast } = useToast();
   const [counts, setCounts] = React.useState<Counts | null>(null);
   const [countsLoading, setCountsLoading] = React.useState(true);
-  const [waitlistCount, setWaitlistCount] = React.useState<WaitlistCount>({ status: "loading" });
+  const [waitlistCount, setWaitlistCount] = React.useState<MetricCount>({ status: "loading" });
+  const [visitCount, setVisitCount] = React.useState<MetricCount>({ status: "loading" });
 
   React.useEffect(() => {
     let alive = true;
@@ -161,6 +171,18 @@ export default function AdminPage() {
       .catch(() => {
         if (alive) setWaitlistCount({ status: "error" });
       });
+    adminJson<{ ok: true; count: number }>("/api/admin/visits?count=open")
+      .then((data) => {
+        if (!alive) return;
+        if (typeof data.count !== "number") {
+          setVisitCount({ status: "error" });
+          return;
+        }
+        setVisitCount({ status: "ready", count: data.count });
+      })
+      .catch(() => {
+        if (alive) setVisitCount({ status: "error" });
+      });
     return () => {
       alive = false;
     };
@@ -203,6 +225,15 @@ export default function AdminPage() {
       urgent: waitlistCount.status === "ready" && waitlistCount.count > 0,
       unavailable: waitlistCount.status === "error",
     },
+    {
+      label: "Visit requests",
+      hint: "New, plus confirmed visits still ahead",
+      value: visitCount.status === "ready" ? visitCount.count : null,
+      href: "/admin/visits",
+      icon: CalendarClock,
+      urgent: visitCount.status === "ready" && visitCount.count > 0,
+      unavailable: visitCount.status === "error",
+    },
   ];
 
   return (
@@ -212,16 +243,22 @@ export default function AdminPage() {
         <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-gray-500">
           At a glance
         </h2>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {stats.map((s) => {
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-6">
+          {stats.map((s, index) => {
             const Icon = s.icon;
+            const metricLoading =
+              s.label === "Waitlist requests"
+                ? waitlistCount.status === "loading"
+                : s.label === "Visit requests"
+                  ? visitCount.status === "loading"
+                  : countsLoading;
             return (
               <Link
                 key={s.label}
                 href={s.href}
                 className={`group flex items-center gap-4 rounded-2xl border bg-white p-5 shadow-adminSm ring-1 ring-black/5 transition-all hover:-translate-y-0.5 hover:shadow-admin ${
-                  s.urgent ? "border-sun-300 ring-sun-200" : "border-stone-200"
-                }`}
+                  index < 3 ? "xl:col-span-2" : "xl:col-span-3"
+                } ${s.urgent ? "border-sun-300 ring-sun-200" : "border-stone-200"}`}
               >
                 <div
                   className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-xl ring-2 ${
@@ -232,7 +269,7 @@ export default function AdminPage() {
                 </div>
                 <div className="min-w-0">
                   <div className="text-4xl font-extrabold tabular-nums leading-none text-gray-900">
-                    {countsLoading || (s.label === "Waitlist requests" && waitlistCount.status === "loading") ? (
+                    {metricLoading ? (
                       <span className="inline-block h-8 w-10 animate-pulse rounded-md bg-stone-200 align-middle" />
                     ) : s.unavailable ? (
                       <span aria-label="Count unavailable">—</span>
@@ -263,16 +300,14 @@ export default function AdminPage() {
           Manage
         </h2>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-6">
-          {CARDS.map((c, index) => {
+          {CARDS.map((c) => {
             const Icon = c.icon;
             return (
               <Link
                 key={c.href}
                 href={c.href}
                 className={`${softShell(
-                  `group flex flex-col overflow-hidden border border-stone-200 transition-all hover:-translate-y-0.5 hover:shadow-adminHover xl:col-span-2 ${
-                    index >= 3 ? "sm:col-span-2 xl:col-span-3" : ""
-                  }`
+                  "group flex flex-col overflow-hidden border border-stone-200 transition-all hover:-translate-y-0.5 hover:shadow-adminHover xl:col-span-2"
                 )}`}
               >
                 <div

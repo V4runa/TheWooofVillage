@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/Badge";
 import { DogTile } from "@/components/dogs/DogTile";
 import { ActionChip, IconDot } from "@/components/landing/ActionChip";
 import { WaitlistInvite } from "@/components/waitlist/WaitlistInvite";
+import { VisitInvite } from "@/components/visits/VisitInvite";
 
 async function copyToClipboard(text: string) {
   try {
@@ -143,6 +144,7 @@ export function HomeHeroSlab({
                   Click here to see all puppies
                 </Link>
                 <WaitlistInvite prominence="button" />
+                <VisitInvite />
               </div>
 
               {/* Small trust line (adds “airy clarity” + vibe) */}

@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { pickerOnKey, preselectedDogId, puppyPhotoUrl } from "../lib/visits/picker.ts";
+import {
+  nextPuppyCardIndex,
+  preselectedDogId,
+  puppyCardGridClass,
+  puppyPhotoUrl,
+} from "../lib/visits/picker.ts";
 
 const dogs = [
   { id: "pup-a", slug: "demo-pup-a" },
@@ -28,48 +33,23 @@ describe("detail page preselection", () => {
   });
 });
 
-describe("puppy picker keyboard", () => {
-  const closed = { open: false, activeIndex: 0 };
-
-  it("opens on arrow, enter, and space without selecting", () => {
-    for (const key of ["ArrowDown", "Enter", " "]) {
-      const result = pickerOnKey({ state: closed, key, count: 3, selectedIndex: 1 });
-      assert.equal(result.handled, true);
-      assert.equal(result.selectIndex, null);
-      assert.deepEqual(result.state, { open: true, activeIndex: 1 });
-    }
+describe("puppy photo cards", () => {
+  it("keeps two puppies side by side and uses three columns only when there are more", () => {
+    assert.match(puppyCardGridClass(2), /grid-cols-2/);
+    assert.doesNotMatch(puppyCardGridClass(2), /sm:grid-cols-3/);
+    assert.match(puppyCardGridClass(1), /grid-cols-2/);
+    assert.match(puppyCardGridClass(3), /grid-cols-2/);
+    assert.match(puppyCardGridClass(3), /sm:grid-cols-3/);
   });
 
-  it("moves the highlight and selects it with enter", () => {
-    const down = pickerOnKey({
-      state: { open: true, activeIndex: 0 },
-      key: "ArrowDown",
-      count: 3,
-      selectedIndex: 0,
-    });
-    assert.equal(down.state.activeIndex, 1);
-    assert.equal(down.selectIndex, null);
-    const chosen = pickerOnKey({ state: down.state, key: "Enter", count: 3, selectedIndex: 0 });
-    assert.equal(chosen.selectIndex, 1);
-    assert.equal(chosen.state.open, false);
-    const space = pickerOnKey({ state: { open: true, activeIndex: 2 }, key: " ", count: 3, selectedIndex: 0 });
-    assert.equal(space.selectIndex, 2);
-  });
-
-  it("does not move past the ends and escape closes without a choice", () => {
-    const up = pickerOnKey({
-      state: { open: true, activeIndex: 0 },
-      key: "ArrowUp",
-      count: 3,
-      selectedIndex: 2,
-    });
-    assert.equal(up.state.activeIndex, 0);
-    const end = pickerOnKey({ state: up.state, key: "End", count: 3, selectedIndex: 2 });
-    assert.equal(end.state.activeIndex, 2);
-    const home = pickerOnKey({ state: end.state, key: "Home", count: 3, selectedIndex: 2 });
-    assert.equal(home.state.activeIndex, 0);
-    const escaped = pickerOnKey({ state: { open: true, activeIndex: 2 }, key: "Escape", count: 3, selectedIndex: 0 });
-    assert.equal(escaped.state.open, false);
-    assert.equal(escaped.selectIndex, null);
+  it("moves like a radio group and wraps at the ends", () => {
+    assert.deepEqual(nextPuppyCardIndex({ key: "ArrowRight", count: 3, index: 0 }), { index: 1, handled: true });
+    assert.deepEqual(nextPuppyCardIndex({ key: "ArrowDown", count: 3, index: 2 }), { index: 0, handled: true });
+    assert.deepEqual(nextPuppyCardIndex({ key: "ArrowLeft", count: 3, index: 0 }), { index: 2, handled: true });
+    assert.deepEqual(nextPuppyCardIndex({ key: "ArrowUp", count: 2, index: 0 }), { index: 1, handled: true });
+    assert.deepEqual(nextPuppyCardIndex({ key: "Home", count: 3, index: 2 }), { index: 0, handled: true });
+    assert.deepEqual(nextPuppyCardIndex({ key: "End", count: 3, index: 0 }), { index: 2, handled: true });
+    assert.equal(nextPuppyCardIndex({ key: "Enter", count: 3, index: 1 }).handled, false);
+    assert.equal(nextPuppyCardIndex({ key: "ArrowRight", count: 0, index: 0 }).handled, false);
   });
 });

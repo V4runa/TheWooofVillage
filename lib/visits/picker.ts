@@ -1,6 +1,6 @@
 /**
- * Puppy card decisions that do not need the browser.
- * The visit form uses these so selection and layout can be tested on their own.
+ * Visit puppy menu decisions that do not need the browser.
+ * The form uses these so keyboard behavior can be tested on its own.
  */
 
 export type PuppyPhotoSource = {
@@ -8,11 +8,28 @@ export type PuppyPhotoSource = {
   images?: { url?: string | null }[] | null;
 };
 
+export type PickerState = {
+  open: boolean;
+  activeIndex: number;
+};
+
 export function puppyPhotoUrl(dog: PuppyPhotoSource): string | null {
   const cover = dog.cover_image_url?.trim();
   if (cover) return cover;
   const first = dog.images?.find((image) => image?.url?.trim());
   return first?.url?.trim() || null;
+}
+
+/** Only traits already on the public puppy record. Empty fields are left out. */
+export function puppyTraitLine(dog: {
+  breed?: string | null;
+  color?: string | null;
+  sex?: string | null;
+}): string | null {
+  const parts = [dog.breed, dog.color, dog.sex]
+    .map((part) => part?.trim())
+    .filter((part): part is string => Boolean(part));
+  return parts.length > 0 ? parts.join(" · ") : null;
 }
 
 export function preselectedDogId(
@@ -24,28 +41,54 @@ export function preselectedDogId(
   return match?.id ?? null;
 }
 
-/** Two columns on a phone. Two puppies stay paired; three or more use three columns on a wider screen. */
-export function puppyCardGridClass(count: number): string {
-  if (count <= 2) return "grid grid-cols-2 gap-2 sm:gap-3";
-  return "grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3";
-}
+const OPEN_KEYS = new Set(["ArrowDown", "ArrowUp", "Enter", " ", "Home", "End"]);
 
-/** Radio-group movement: arrows wrap, Home and End jump. */
-export function nextPuppyCardIndex(args: {
+export function pickerOnKey(args: {
+  state: PickerState;
   key: string;
   count: number;
-  index: number;
-}): { index: number; handled: boolean } {
-  const { key, count, index } = args;
-  if (count <= 0) return { index, handled: false };
-  const current = index >= 0 && index < count ? index : 0;
-  if (key === "ArrowRight" || key === "ArrowDown") {
-    return { index: (current + 1) % count, handled: true };
+  selectedIndex: number;
+}): { state: PickerState; selectIndex: number | null; handled: boolean } {
+  const { state, key, count, selectedIndex } = args;
+  const keep = { state, selectIndex: null as number | null, handled: false };
+  if (count <= 0) return keep;
+
+  const selected = selectedIndex >= 0 && selectedIndex < count ? selectedIndex : 0;
+
+  if (key === "Escape") {
+    if (!state.open) return keep;
+    return { state: { ...state, open: false }, selectIndex: null, handled: true };
   }
-  if (key === "ArrowLeft" || key === "ArrowUp") {
-    return { index: (current - 1 + count) % count, handled: true };
+
+  if (!state.open) {
+    if (!OPEN_KEYS.has(key)) return keep;
+    const activeIndex = key === "End" ? count - 1 : key === "Home" ? 0 : selected;
+    return { state: { open: true, activeIndex }, selectIndex: null, handled: true };
   }
-  if (key === "Home") return { index: 0, handled: true };
-  if (key === "End") return { index: count - 1, handled: true };
-  return { index: current, handled: false };
+
+  if (key === "ArrowDown") {
+    return {
+      state: { open: true, activeIndex: Math.min(count - 1, state.activeIndex + 1) },
+      selectIndex: null,
+      handled: true,
+    };
+  }
+  if (key === "ArrowUp") {
+    return {
+      state: { open: true, activeIndex: Math.max(0, state.activeIndex - 1) },
+      selectIndex: null,
+      handled: true,
+    };
+  }
+  if (key === "Home") {
+    return { state: { open: true, activeIndex: 0 }, selectIndex: null, handled: true };
+  }
+  if (key === "End") {
+    return { state: { open: true, activeIndex: count - 1 }, selectIndex: null, handled: true };
+  }
+  if (key === "Enter" || key === " ") {
+    const index = Math.min(count - 1, Math.max(0, state.activeIndex));
+    return { state: { open: false, activeIndex: index }, selectIndex: index, handled: true };
+  }
+  return keep;
 }

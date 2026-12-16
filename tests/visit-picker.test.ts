@@ -1,11 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import {
-  nextPuppyCardIndex,
-  preselectedDogId,
-  puppyCardGridClass,
-  puppyPhotoUrl,
-} from "../lib/visits/picker.ts";
+import { pickerOnKey, preselectedDogId, puppyPhotoUrl, puppyTraitLine } from "../lib/visits/picker.ts";
 
 const dogs = [
   { id: "pup-a", slug: "demo-pup-a" },
@@ -22,6 +17,11 @@ describe("puppy photo", () => {
     assert.equal(puppyPhotoUrl({ cover_image_url: "  ", images: [{ url: "" }, { url: " /first.jpg " }] }), "/first.jpg");
     assert.equal(puppyPhotoUrl({ cover_image_url: null, images: [] }), null);
   });
+
+  it("shows only traits that are already on the puppy", () => {
+    assert.equal(puppyTraitLine({ breed: " Mix ", color: "", sex: "Female" }), "Mix · Female");
+    assert.equal(puppyTraitLine({ breed: "  ", color: null, sex: null }), null);
+  });
 });
 
 describe("detail page preselection", () => {
@@ -33,23 +33,50 @@ describe("detail page preselection", () => {
   });
 });
 
-describe("puppy photo cards", () => {
-  it("keeps two puppies side by side and uses three columns only when there are more", () => {
-    assert.match(puppyCardGridClass(2), /grid-cols-2/);
-    assert.doesNotMatch(puppyCardGridClass(2), /sm:grid-cols-3/);
-    assert.match(puppyCardGridClass(1), /grid-cols-2/);
-    assert.match(puppyCardGridClass(3), /grid-cols-2/);
-    assert.match(puppyCardGridClass(3), /sm:grid-cols-3/);
+describe("puppy dropdown keyboard", () => {
+  const closed = { open: false, activeIndex: 0 };
+
+  it("opens on arrow, enter, and space without selecting", () => {
+    for (const key of ["ArrowDown", "Enter", " "]) {
+      const result = pickerOnKey({ state: closed, key, count: 8, selectedIndex: 4 });
+      assert.equal(result.handled, true);
+      assert.equal(result.selectIndex, null);
+      assert.deepEqual(result.state, { open: true, activeIndex: 4 });
+    }
   });
 
-  it("moves like a radio group and wraps at the ends", () => {
-    assert.deepEqual(nextPuppyCardIndex({ key: "ArrowRight", count: 3, index: 0 }), { index: 1, handled: true });
-    assert.deepEqual(nextPuppyCardIndex({ key: "ArrowDown", count: 3, index: 2 }), { index: 0, handled: true });
-    assert.deepEqual(nextPuppyCardIndex({ key: "ArrowLeft", count: 3, index: 0 }), { index: 2, handled: true });
-    assert.deepEqual(nextPuppyCardIndex({ key: "ArrowUp", count: 2, index: 0 }), { index: 1, handled: true });
-    assert.deepEqual(nextPuppyCardIndex({ key: "Home", count: 3, index: 2 }), { index: 0, handled: true });
-    assert.deepEqual(nextPuppyCardIndex({ key: "End", count: 3, index: 0 }), { index: 2, handled: true });
-    assert.equal(nextPuppyCardIndex({ key: "Enter", count: 3, index: 1 }).handled, false);
-    assert.equal(nextPuppyCardIndex({ key: "ArrowRight", count: 0, index: 0 }).handled, false);
+  it("moves inside a long list and selects with enter or space", () => {
+    const down = pickerOnKey({
+      state: { open: true, activeIndex: 0 },
+      key: "ArrowDown",
+      count: 8,
+      selectedIndex: 0,
+    });
+    assert.equal(down.state.activeIndex, 1);
+    assert.equal(down.selectIndex, null);
+    const chosen = pickerOnKey({ state: down.state, key: "Enter", count: 8, selectedIndex: 0 });
+    assert.equal(chosen.selectIndex, 1);
+    assert.equal(chosen.state.open, false);
+    const space = pickerOnKey({ state: { open: true, activeIndex: 6 }, key: " ", count: 8, selectedIndex: 0 });
+    assert.equal(space.selectIndex, 6);
+  });
+
+  it("stops at the ends, jumps with home and end, and escape closes without a choice", () => {
+    const up = pickerOnKey({
+      state: { open: true, activeIndex: 0 },
+      key: "ArrowUp",
+      count: 8,
+      selectedIndex: 3,
+    });
+    assert.equal(up.state.activeIndex, 0);
+    const end = pickerOnKey({ state: up.state, key: "End", count: 8, selectedIndex: 3 });
+    assert.equal(end.state.activeIndex, 7);
+    const down = pickerOnKey({ state: end.state, key: "ArrowDown", count: 8, selectedIndex: 3 });
+    assert.equal(down.state.activeIndex, 7);
+    const home = pickerOnKey({ state: down.state, key: "Home", count: 8, selectedIndex: 3 });
+    assert.equal(home.state.activeIndex, 0);
+    const escaped = pickerOnKey({ state: { open: true, activeIndex: 5 }, key: "Escape", count: 8, selectedIndex: 1 });
+    assert.equal(escaped.state.open, false);
+    assert.equal(escaped.selectIndex, null);
   });
 });

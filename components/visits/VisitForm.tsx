@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { formatUsPhone } from "@/lib/format";
 import { useDogs } from "@/hooks/useDogs";
+import { preselectedDogId } from "@/lib/visits/picker";
+import { PuppyPicker } from "@/components/visits/PuppyPicker";
 
 const inputClass =
   "w-full rounded-xl bg-white/90 px-4 py-3 text-sm ring-1 ring-black/10 outline-none focus:ring-2 focus:ring-amber-300/55 focus:ring-offset-2";
@@ -47,9 +49,8 @@ export function VisitForm() {
   }, []);
 
   React.useEffect(() => {
-    if (!preset || dogs.length === 0) return;
-    const match = dogs.find((dog) => dog.slug === preset || dog.id === preset);
-    if (match) setDogId(match.id);
+    const id = preselectedDogId(dogs, preset);
+    if (id) setDogId(id);
   }, [preset, dogs]);
 
   async function onSubmit(event: React.FormEvent) {
@@ -135,22 +136,12 @@ export function VisitForm() {
         Pick who you&apos;d like to meet and a time that works for you. We&apos;ll confirm before anything
         is booked.
       </p>
-      <label className="grid gap-1 text-sm font-extrabold text-ink-primary">
-        Puppy
-        <select
-          className={inputClass}
-          value={dogId}
-          onChange={(event) => setDogId(event.target.value)}
-          required
-        >
-          <option value="">Choose a puppy</option>
-          {dogs.map((dog) => (
-            <option key={dog.id} value={dog.id}>
-              {dog.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="grid gap-1">
+        <span id="visit-puppy-label" className="text-sm font-extrabold text-ink-primary">
+          Puppy
+        </span>
+        <PuppyPicker dogs={dogs} value={dogId} onChange={setDogId} labelledBy="visit-puppy-label" />
+      </div>
       {dogs.length === 0 ? (
         <p className="text-sm text-ink-secondary">No puppies are available to visit right now.</p>
       ) : null}

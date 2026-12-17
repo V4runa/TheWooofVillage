@@ -141,15 +141,15 @@ export function PuppyPicker({
               onClick={() => choose(index)}
               onKeyDown={(event) => onKeyDown(event, index)}
             >
-              {src ? (
-                <span className="relative block aspect-[4/3] w-full overflow-hidden bg-[rgba(255,236,218,0.7)]">
-                  <Image src={src} alt="" fill sizes="190px" className="object-cover" />
-                </span>
-              ) : (
-                <span className="grid aspect-[4/3] w-full place-items-center bg-[rgba(255,236,218,0.95)] text-xs font-bold text-amber-950/70">
-                  No photo
-                </span>
-              )}
+              <span className="relative block aspect-[4/3] w-full overflow-hidden bg-[linear-gradient(to_bottom,rgba(255,236,218,0.90),rgba(255,255,255,0.60))]">
+                {src ? (
+                  <Image src={src} alt="" fill sizes="190px" className="object-contain" />
+                ) : (
+                  <span className="grid h-full w-full place-items-center text-xs font-bold text-amber-950/70">
+                    No photo
+                  </span>
+                )}
+              </span>
               <span className="block px-2.5 pb-2.5 pt-2">
                 <span className="block truncate text-sm font-extrabold text-ink-primary">{dog.name}</span>
                 <span className="block h-4 truncate text-xs font-medium text-ink-secondary">{trait ?? ""}</span>

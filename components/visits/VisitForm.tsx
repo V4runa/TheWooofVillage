@@ -131,17 +131,12 @@ export function VisitForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-4">
+    <form onSubmit={onSubmit} className="grid min-w-0 gap-4">
       <p className="text-sm leading-relaxed text-ink-secondary">
         Pick who you&apos;d like to meet and a time that works for you. We&apos;ll confirm before anything
         is booked.
       </p>
-      <div className="grid gap-1">
-        <span id="visit-puppy-label" className="text-sm font-extrabold text-ink-primary">
-          Puppy
-        </span>
-        <PuppyPicker dogs={dogs} value={dogId} onChange={setDogId} labelledBy="visit-puppy-label" />
-      </div>
+      <PuppyPicker dogs={dogs} value={dogId} onChange={setDogId} labelledBy="visit-puppy-label" />
       {dogs.length === 0 ? (
         <p className="text-sm text-ink-secondary">No puppies are available to visit right now.</p>
       ) : null}

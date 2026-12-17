@@ -2,36 +2,16 @@
 
 import * as React from "react";
 import Image from "next/image";
-import { ChevronDown } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import type { Dog } from "@/types/dogs";
-import { pickerOnKey, puppyPhotoUrl, puppyTraitLine } from "@/lib/visits/picker";
+import { carouselArrowState, nextPuppyCardIndex, puppyPhotoUrl, puppyTraitLine } from "@/lib/visits/picker";
 
-function PuppyThumb({
-  src,
-  missing = false,
-  size,
-}: {
-  src: string | null;
-  missing?: boolean;
-  size: "trigger" | "row";
-}) {
-  const box = size === "row" ? "h-[54px] w-[72px]" : "h-12 w-12";
-  if (!src) {
-    return (
-      <span
-        aria-hidden
-        className={`grid shrink-0 place-items-center rounded-xl bg-[rgba(255,236,218,0.95)] text-[10px] font-bold leading-tight text-amber-950/70 ring-1 ring-amber-950/10 ${box}`}
-      >
-        {missing ? "No photo" : ""}
-      </span>
-    );
-  }
-  return (
-    <span className={`relative block shrink-0 overflow-hidden rounded-xl bg-[rgba(255,236,218,0.7)] ring-1 ring-amber-950/10 ${box}`}>
-      <Image src={src} alt="" fill sizes={size === "row" ? "72px" : "48px"} className="object-cover" />
-    </span>
-  );
-}
+const arrowClass = [
+  "grid h-9 w-9 place-items-center rounded-full bg-white/90 text-amber-950",
+  "ring-1 ring-amber-950/15 shadow-sm",
+  "hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-700/80",
+  "disabled:pointer-events-none disabled:opacity-35",
+].join(" ");
 
 export function PuppyPicker({
   dogs,
@@ -44,119 +24,148 @@ export function PuppyPicker({
   onChange: (id: string) => void;
   labelledBy: string;
 }) {
-  const listId = React.useId();
-  const rootRef = React.useRef<HTMLDivElement>(null);
-  const buttonRef = React.useRef<HTMLButtonElement>(null);
-  const [open, setOpen] = React.useState(false);
-  const [activeIndex, setActiveIndex] = React.useState(0);
+  const scrollerRef = React.useRef<HTMLDivElement>(null);
+  const refs = React.useRef<Array<HTMLButtonElement | null>>([]);
+  const [arrows, setArrows] = React.useState({ scrollable: false, canPrev: false, canNext: false });
   const selectedIndex = dogs.findIndex((dog) => dog.id === value);
-  const selected = selectedIndex >= 0 ? dogs[selectedIndex] : null;
+  const tabIndexFor = selectedIndex >= 0 ? selectedIndex : 0;
+
+  const measure = React.useCallback(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    setArrows(
+      carouselArrowState({
+        scrollLeft: el.scrollLeft,
+        clientWidth: el.clientWidth,
+        scrollWidth: el.scrollWidth,
+      })
+    );
+  }, []);
 
   React.useEffect(() => {
-    if (!open) return;
-    function onPointerDown(event: PointerEvent) {
-      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
-    }
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [open]);
+    measure();
+    const el = scrollerRef.current;
+    if (!el) return;
+    el.addEventListener("scroll", measure, { passive: true });
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => {
+      el.removeEventListener("scroll", measure);
+      observer.disconnect();
+    };
+  }, [dogs, measure]);
 
   React.useEffect(() => {
-    if (!open) return;
-    document.getElementById(`${listId}-option-${activeIndex}`)?.scrollIntoView({ block: "nearest" });
-  }, [open, activeIndex, listId]);
+    if (selectedIndex < 0) return;
+    refs.current[selectedIndex]?.scrollIntoView({ inline: "nearest", block: "nearest" });
+  }, [selectedIndex, dogs]);
 
-  function onKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
-    const result = pickerOnKey({
-      state: { open, activeIndex },
-      key: event.key,
-      count: dogs.length,
-      selectedIndex,
-    });
-    if (!result.handled) return;
-    event.preventDefault();
-    setOpen(result.state.open);
-    setActiveIndex(result.state.activeIndex);
-    if (result.selectIndex != null) onChange(dogs[result.selectIndex].id);
+  function choose(index: number) {
+    const dog = dogs[index];
+    if (!dog) return;
+    onChange(dog.id);
+    refs.current[index]?.focus();
+    refs.current[index]?.scrollIntoView({ inline: "nearest", block: "nearest" });
   }
 
-  const activeId = open ? `${listId}-option-${activeIndex}` : undefined;
+  function onKeyDown(event: React.KeyboardEvent<HTMLButtonElement>, index: number) {
+    const result = nextPuppyCardIndex({ key: event.key, count: dogs.length, index });
+    if (!result.handled) return;
+    event.preventDefault();
+    choose(result.index);
+  }
+
+  function scrollByCard(direction: 1 | -1) {
+    const scroller = scrollerRef.current;
+    const card = refs.current.find((node) => node);
+    if (!scroller || !card) return;
+    scroller.scrollBy({ left: direction * (card.offsetWidth + 12), behavior: "smooth" });
+  }
+
+  if (dogs.length === 0) return null;
 
   return (
-    <div ref={rootRef} className="relative">
-      <button
-        ref={buttonRef}
-        type="button"
-        className="flex w-full items-center gap-3 rounded-xl bg-white/90 px-3 py-2 text-left text-sm ring-1 ring-black/10 outline-none focus-visible:ring-2 focus-visible:ring-amber-300/55 focus-visible:ring-offset-2"
-        role="combobox"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-controls={listId}
-        aria-labelledby={labelledBy}
-        aria-activedescendant={activeId}
-        onKeyDown={onKeyDown}
-        onClick={() => {
-          setOpen((current) => {
-            const next = !current;
-            if (next) setActiveIndex(selectedIndex >= 0 ? selectedIndex : 0);
-            return next;
-          });
-        }}
-      >
-        <PuppyThumb src={selected ? puppyPhotoUrl(selected) : null} missing={Boolean(selected)} size="trigger" />
-        <span className={`min-w-0 flex-1 truncate ${selected ? "font-extrabold text-ink-primary" : "font-semibold text-ink-secondary"}`}>
-          {selected ? selected.name : "Choose a puppy"}
+    <div className="min-w-0">
+      <div className="mb-2 flex items-center justify-between gap-3">
+        <span id={labelledBy} className="text-sm font-extrabold text-ink-primary">
+          Puppy
         </span>
-        <ChevronDown
-          aria-hidden
-          size={18}
-          className={`shrink-0 text-amber-950/60 transition-transform ${open ? "rotate-180" : ""}`}
-        />
-      </button>
-      {open ? (
-        <ul
-          id={listId}
-          role="listbox"
-          aria-labelledby={labelledBy}
-          className="absolute z-30 mt-1 max-h-80 w-full overflow-y-auto rounded-2xl border border-amber-950/12 bg-[rgba(255,252,248,0.98)] p-1.5 shadow-[0_18px_44px_-24px_rgba(17,24,39,0.45)]"
-        >
-          {dogs.map((dog, index) => {
-            const chosen = dog.id === value;
-            const active = index === activeIndex;
-            const trait = puppyTraitLine(dog);
-            return (
-              <li key={dog.id} role="presentation">
-                <button
-                  id={`${listId}-option-${index}`}
-                  type="button"
-                  role="option"
-                  aria-selected={chosen}
-                  className={[
-                    "flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left",
-                    active ? "bg-[rgba(255,236,218,0.85)]" : "bg-transparent",
-                    chosen ? "ring-1 ring-amber-950/15" : "",
-                  ].join(" ")}
-                  onMouseEnter={() => setActiveIndex(index)}
-                  onClick={() => {
-                    onChange(dog.id);
-                    setActiveIndex(index);
-                    setOpen(false);
-                    buttonRef.current?.focus();
-                  }}
+        {arrows.scrollable ? (
+          <div className="flex gap-1.5">
+          <button
+            type="button"
+            className={arrowClass}
+            aria-label="Show previous puppies"
+            disabled={!arrows.canPrev}
+            onClick={() => scrollByCard(-1)}
+          >
+            <ChevronLeft size={18} />
+          </button>
+          <button
+            type="button"
+            className={arrowClass}
+            aria-label="Show next puppies"
+            disabled={!arrows.canNext}
+            onClick={() => scrollByCard(1)}
+          >
+            <ChevronRight size={18} />
+          </button>
+          </div>
+        ) : null}
+      </div>
+      <div
+        ref={scrollerRef}
+        role="radiogroup"
+        aria-labelledby={labelledBy}
+        className="flex w-full min-w-0 snap-x snap-mandatory flex-nowrap gap-3 overflow-x-auto px-0.5 py-1"
+      >
+        {dogs.map((dog, index) => {
+          const chosen = dog.id === value;
+          const trait = puppyTraitLine(dog);
+          const src = puppyPhotoUrl(dog);
+          return (
+            <button
+              key={dog.id}
+              ref={(node) => {
+                refs.current[index] = node;
+              }}
+              type="button"
+              role="radio"
+              aria-checked={chosen}
+              tabIndex={index === tabIndexFor ? 0 : -1}
+              className={[
+                "relative w-[160px] shrink-0 snap-start overflow-hidden rounded-2xl bg-white/90 text-left outline-none sm:w-[190px]",
+                "focus-visible:ring-2 focus-visible:ring-amber-700/80 focus-visible:ring-offset-2",
+                chosen ? "ring-2 ring-meadow-600" : "ring-1 ring-amber-950/12 hover:ring-amber-950/25",
+              ].join(" ")}
+              onClick={() => choose(index)}
+              onKeyDown={(event) => onKeyDown(event, index)}
+            >
+              {src ? (
+                <span className="relative block aspect-[4/3] w-full overflow-hidden bg-[rgba(255,236,218,0.7)]">
+                  <Image src={src} alt="" fill sizes="190px" className="object-cover" />
+                </span>
+              ) : (
+                <span className="grid aspect-[4/3] w-full place-items-center bg-[rgba(255,236,218,0.95)] text-xs font-bold text-amber-950/70">
+                  No photo
+                </span>
+              )}
+              <span className="block px-2.5 pb-2.5 pt-2">
+                <span className="block truncate text-sm font-extrabold text-ink-primary">{dog.name}</span>
+                <span className="block h-4 truncate text-xs font-medium text-ink-secondary">{trait ?? ""}</span>
+              </span>
+              {chosen ? (
+                <span
+                  aria-hidden
+                  className="absolute right-2 top-2 grid h-7 w-7 place-items-center rounded-full bg-meadow-600 text-white shadow ring-2 ring-white"
                 >
-                  <PuppyThumb src={puppyPhotoUrl(dog)} missing size="row" />
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-extrabold text-ink-primary">{dog.name}</span>
-                    {trait ? (
-                      <span className="mt-0.5 block truncate text-xs font-medium text-ink-secondary">{trait}</span>
-                    ) : null}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      ) : null}
+                  <Check size={16} strokeWidth={3} />
+                </span>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { pickerOnKey, preselectedDogId, puppyPhotoUrl, puppyTraitLine } from "../lib/visits/picker.ts";
+import {
+  carouselArrowState,
+  nextPuppyCardIndex,
+  preselectedDogId,
+  puppyPhotoUrl,
+  puppyTraitLine,
+} from "../lib/visits/picker.ts";
 
 const dogs = [
   { id: "pup-a", slug: "demo-pup-a" },
@@ -33,50 +39,38 @@ describe("detail page preselection", () => {
   });
 });
 
-describe("puppy dropdown keyboard", () => {
-  const closed = { open: false, activeIndex: 0 };
-
-  it("opens on arrow, enter, and space without selecting", () => {
-    for (const key of ["ArrowDown", "Enter", " "]) {
-      const result = pickerOnKey({ state: closed, key, count: 8, selectedIndex: 4 });
-      assert.equal(result.handled, true);
-      assert.equal(result.selectIndex, null);
-      assert.deepEqual(result.state, { open: true, activeIndex: 4 });
-    }
+describe("puppy carousel", () => {
+  it("moves across the row and stops at the ends", () => {
+    assert.deepEqual(nextPuppyCardIndex({ key: "ArrowRight", count: 8, index: 0 }), { index: 1, handled: true });
+    assert.deepEqual(nextPuppyCardIndex({ key: "ArrowDown", count: 8, index: 7 }), { index: 7, handled: true });
+    assert.deepEqual(nextPuppyCardIndex({ key: "ArrowLeft", count: 8, index: 0 }), { index: 0, handled: true });
+    assert.deepEqual(nextPuppyCardIndex({ key: "ArrowUp", count: 8, index: 3 }), { index: 2, handled: true });
+    assert.deepEqual(nextPuppyCardIndex({ key: "Home", count: 8, index: 5 }), { index: 0, handled: true });
+    assert.deepEqual(nextPuppyCardIndex({ key: "End", count: 8, index: 1 }), { index: 7, handled: true });
+    assert.equal(nextPuppyCardIndex({ key: "Enter", count: 8, index: 1 }).handled, false);
+    assert.equal(nextPuppyCardIndex({ key: "ArrowRight", count: 0, index: 0 }).handled, false);
   });
 
-  it("moves inside a long list and selects with enter or space", () => {
-    const down = pickerOnKey({
-      state: { open: true, activeIndex: 0 },
-      key: "ArrowDown",
-      count: 8,
-      selectedIndex: 0,
+  it("hides arrow travel when the row fits, and disables the end that is already showing", () => {
+    assert.deepEqual(carouselArrowState({ scrollLeft: 0, clientWidth: 600, scrollWidth: 400 }), {
+      scrollable: false,
+      canPrev: false,
+      canNext: false,
     });
-    assert.equal(down.state.activeIndex, 1);
-    assert.equal(down.selectIndex, null);
-    const chosen = pickerOnKey({ state: down.state, key: "Enter", count: 8, selectedIndex: 0 });
-    assert.equal(chosen.selectIndex, 1);
-    assert.equal(chosen.state.open, false);
-    const space = pickerOnKey({ state: { open: true, activeIndex: 6 }, key: " ", count: 8, selectedIndex: 0 });
-    assert.equal(space.selectIndex, 6);
-  });
-
-  it("stops at the ends, jumps with home and end, and escape closes without a choice", () => {
-    const up = pickerOnKey({
-      state: { open: true, activeIndex: 0 },
-      key: "ArrowUp",
-      count: 8,
-      selectedIndex: 3,
+    assert.deepEqual(carouselArrowState({ scrollLeft: 0, clientWidth: 400, scrollWidth: 1200 }), {
+      scrollable: true,
+      canPrev: false,
+      canNext: true,
     });
-    assert.equal(up.state.activeIndex, 0);
-    const end = pickerOnKey({ state: up.state, key: "End", count: 8, selectedIndex: 3 });
-    assert.equal(end.state.activeIndex, 7);
-    const down = pickerOnKey({ state: end.state, key: "ArrowDown", count: 8, selectedIndex: 3 });
-    assert.equal(down.state.activeIndex, 7);
-    const home = pickerOnKey({ state: down.state, key: "Home", count: 8, selectedIndex: 3 });
-    assert.equal(home.state.activeIndex, 0);
-    const escaped = pickerOnKey({ state: { open: true, activeIndex: 5 }, key: "Escape", count: 8, selectedIndex: 1 });
-    assert.equal(escaped.state.open, false);
-    assert.equal(escaped.selectIndex, null);
+    assert.deepEqual(carouselArrowState({ scrollLeft: 200, clientWidth: 400, scrollWidth: 1200 }), {
+      scrollable: true,
+      canPrev: true,
+      canNext: true,
+    });
+    assert.deepEqual(carouselArrowState({ scrollLeft: 800, clientWidth: 400, scrollWidth: 1200 }), {
+      scrollable: true,
+      canPrev: true,
+      canNext: false,
+    });
   });
 });

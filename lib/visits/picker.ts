@@ -1,16 +1,11 @@
 /**
- * Visit puppy menu decisions that do not need the browser.
- * The form uses these so keyboard behavior can be tested on its own.
+ * Visit puppy carousel decisions that do not need the browser.
+ * The form uses these so keyboard movement and arrow state can be tested alone.
  */
 
 export type PuppyPhotoSource = {
   cover_image_url?: string | null;
   images?: { url?: string | null }[] | null;
-};
-
-export type PickerState = {
-  open: boolean;
-  activeIndex: number;
 };
 
 export function puppyPhotoUrl(dog: PuppyPhotoSource): string | null {
@@ -41,54 +36,39 @@ export function preselectedDogId(
   return match?.id ?? null;
 }
 
-const OPEN_KEYS = new Set(["ArrowDown", "ArrowUp", "Enter", " ", "Home", "End"]);
-
-export function pickerOnKey(args: {
-  state: PickerState;
+/** Arrow keys stop at the ends so the carousel does not wrap a large litter. */
+export function nextPuppyCardIndex(args: {
   key: string;
   count: number;
-  selectedIndex: number;
-}): { state: PickerState; selectIndex: number | null; handled: boolean } {
-  const { state, key, count, selectedIndex } = args;
-  const keep = { state, selectIndex: null as number | null, handled: false };
-  if (count <= 0) return keep;
+  index: number;
+}): { index: number; handled: boolean } {
+  const { key, count, index } = args;
+  if (count <= 0) return { index, handled: false };
+  const current = index >= 0 && index < count ? index : 0;
+  if (key === "ArrowRight" || key === "ArrowDown") {
+    return { index: Math.min(count - 1, current + 1), handled: true };
+  }
+  if (key === "ArrowLeft" || key === "ArrowUp") {
+    return { index: Math.max(0, current - 1), handled: true };
+  }
+  if (key === "Home") return { index: 0, handled: true };
+  if (key === "End") return { index: count - 1, handled: true };
+  return { index: current, handled: false };
+}
 
-  const selected = selectedIndex >= 0 && selectedIndex < count ? selectedIndex : 0;
-
-  if (key === "Escape") {
-    if (!state.open) return keep;
-    return { state: { ...state, open: false }, selectIndex: null, handled: true };
-  }
-
-  if (!state.open) {
-    if (!OPEN_KEYS.has(key)) return keep;
-    const activeIndex = key === "End" ? count - 1 : key === "Home" ? 0 : selected;
-    return { state: { open: true, activeIndex }, selectIndex: null, handled: true };
-  }
-
-  if (key === "ArrowDown") {
-    return {
-      state: { open: true, activeIndex: Math.min(count - 1, state.activeIndex + 1) },
-      selectIndex: null,
-      handled: true,
-    };
-  }
-  if (key === "ArrowUp") {
-    return {
-      state: { open: true, activeIndex: Math.max(0, state.activeIndex - 1) },
-      selectIndex: null,
-      handled: true,
-    };
-  }
-  if (key === "Home") {
-    return { state: { open: true, activeIndex: 0 }, selectIndex: null, handled: true };
-  }
-  if (key === "End") {
-    return { state: { open: true, activeIndex: count - 1 }, selectIndex: null, handled: true };
-  }
-  if (key === "Enter" || key === " ") {
-    const index = Math.min(count - 1, Math.max(0, state.activeIndex));
-    return { state: { open: false, activeIndex: index }, selectIndex: index, handled: true };
-  }
-  return keep;
+/** Prev/next stay quiet when every card already fits in the row. */
+export function carouselArrowState(args: {
+  scrollLeft: number;
+  clientWidth: number;
+  scrollWidth: number;
+  tolerance?: number;
+}): { scrollable: boolean; canPrev: boolean; canNext: boolean } {
+  const tolerance = args.tolerance ?? 2;
+  const scrollable = args.scrollWidth > args.clientWidth + tolerance;
+  if (!scrollable) return { scrollable: false, canPrev: false, canNext: false };
+  return {
+    scrollable: true,
+    canPrev: args.scrollLeft > tolerance,
+    canNext: args.scrollLeft + args.clientWidth < args.scrollWidth - tolerance,
+  };
 }

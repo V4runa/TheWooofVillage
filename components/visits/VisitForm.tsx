@@ -161,9 +161,13 @@ export function VisitForm() {
           required
         />
       </label>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-2">
+        <p className="text-sm font-medium text-ink-secondary">
+          Leave a phone number or email so we can confirm.
+        </p>
+        <div className="grid gap-4 sm:grid-cols-2">
         <label className="grid gap-1 text-sm font-extrabold text-ink-primary">
-          Phone <span className="font-medium text-ink-secondary">(phone or email)</span>
+          Phone
           <input
             className={inputClass}
             value={phone}
@@ -173,7 +177,7 @@ export function VisitForm() {
           />
         </label>
         <label className="grid gap-1 text-sm font-extrabold text-ink-primary">
-          Email <span className="font-medium text-ink-secondary">(phone or email)</span>
+          Email
           <input
             className={inputClass}
             value={email}
@@ -182,6 +186,7 @@ export function VisitForm() {
             inputMode="email"
           />
         </label>
+        </div>
       </div>
       <label className="grid gap-1 text-sm font-extrabold text-ink-primary">
         Note <span className="font-medium text-ink-secondary">(optional)</span>
